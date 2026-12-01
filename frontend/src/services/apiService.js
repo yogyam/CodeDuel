@@ -2,13 +2,13 @@ import axios from 'axios';
 
 const API_BASE_URL = `${import.meta.env.VITE_API_URL || 'http://localhost:8080'}/api`;
 
-// Create axios instance with cookie-based authentication
+// Axios instance: sends the auth cookie, and the JWT from localStorage when present
+// (Google sign-in hands the token back in the URL, so those users rely on the header).
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: true, // Send cookies with every request
+  withCredentials: true,
 });
 
-// Add request interceptor to include JWT token from localStorage if available
 axiosInstance.interceptors.request.use((config) => {
   const token = localStorage.getItem('jwtToken');
   if (token) {
@@ -25,7 +25,7 @@ axiosInstance.interceptors.request.use((config) => {
 const apiService = {
   /**
    * Creates a new game room
-   * @param {String} handle The Codeforces handle of the host
+   * @param {String} handle Username of the host
    * @returns {Promise} Response with roomId
    */
   createRoom: async (handle) => {
@@ -42,6 +42,34 @@ const apiService = {
    */
   getRoomInfo: async (roomId) => {
     const response = await axiosInstance.get(`/game/room/${roomId}`);
+    return response.data;
+  },
+
+  /**
+   * Step 1 of problem generation: three candidate problems for the chosen filters
+   * @param {Object} filters { category, difficulty, subtype }
+   * @returns {Promise} { options: [{ title, concept, briefDescription }] }
+   */
+  generateTitles: async (filters) => {
+    const response = await axiosInstance.post('/game/generate-titles', filters, {
+      timeout: 30000
+    });
+    return response.data;
+  },
+
+  /**
+   * Step 2 of problem generation: the full problem for the option the host picked
+   * @param {Object} filters { category, difficulty, subtype }
+   * @param {Object} selectedTitle One of the options from generateTitles
+   * @returns {Promise} The generated problem
+   */
+  generateProblemFromTitle: async (filters, selectedTitle) => {
+    const response = await axiosInstance.post('/game/generate-problem-from-title', {
+      filter: filters,
+      selectedTitle
+    }, {
+      timeout: 120000
+    });
     return response.data;
   },
 

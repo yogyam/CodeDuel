@@ -2,11 +2,19 @@ import { Editor } from '@monaco-editor/react';
 import { useState, useEffect } from 'react';
 import './CodeEditor.css';
 
-function CodeEditor({ onSubmit, problemId, disabled, skeletonCode }) {
+const LANGUAGES = [
+    { value: 'python', label: 'Python' },
+    { value: 'java', label: 'Java' },
+    { value: 'cpp', label: 'C++' },
+    { value: 'javascript', label: 'JavaScript' }
+];
+
+function CodeEditor({ onSubmit, disabled, skeletonCode }) {
     const [code, setCode] = useState('');
     const [language, setLanguage] = useState('python');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [hasUserCode, setHasUserCode] = useState(false); // Track if user has modified code
+    const [notice, setNotice] = useState('');
 
     // Initialize code when problem loads or language changes
     useEffect(() => {
@@ -21,10 +29,11 @@ function CodeEditor({ onSubmit, problemId, disabled, skeletonCode }) {
 
     const handleSubmit = async () => {
         if (!code.trim()) {
-            alert('Please write some code before submitting!');
+            setNotice('Write a solution before you submit.');
             return;
         }
 
+        setNotice('');
         setIsSubmitting(true);
         try {
             await onSubmit(code, language);
@@ -43,63 +52,92 @@ function CodeEditor({ onSubmit, problemId, disabled, skeletonCode }) {
 
     const handleCodeChange = (value) => {
         setCode(value || '');
+        setNotice('');
         if (value && value.trim()) {
             setHasUserCode(true); // User has started editing
         }
     };
 
     return (
-        <div className="code-editor-container">
-            <div className="editor-header">
-                <div className="editor-controls">
-                    <label htmlFor="language-select">Language:</label>
+        <div className="editor on-slab">
+            <div className="editor-bar">
+                <label className="editor-language">
+                    <span className="editor-language-label">Language</span>
                     <select
-                        id="language-select"
                         value={language}
                         onChange={(e) => handleLanguageChange(e.target.value)}
                         disabled={disabled || isSubmitting}
-                        className="language-selector"
                     >
-                        <option value="python">Python</option>
-                        <option value="java">Java</option>
-                        <option value="cpp">C++</option>
-                        <option value="javascript">JavaScript</option>
+                        {LANGUAGES.map(lang => (
+                            <option key={lang.value} value={lang.value}>{lang.label}</option>
+                        ))}
                     </select>
+                </label>
 
-                    <button
-                        onClick={handleSubmit}
-                        disabled={disabled || isSubmitting}
-                        className="btn-submit-code"
-                    >
-                        {isSubmitting ? (
-                            <>
-                                <span className="spinner"></span>
-                                Running...
-                            </>
-                        ) : (
-                            '▶ Submit Code'
-                        )}
-                    </button>
-                </div>
+                {notice && <span className="editor-notice" role="alert">{notice}</span>}
+
+                <button
+                    type="button"
+                    onClick={handleSubmit}
+                    disabled={disabled || isSubmitting}
+                    className="btn editor-submit"
+                >
+                    {isSubmitting ? (
+                        <>
+                            <span className="spinner" />
+                            Running tests…
+                        </>
+                    ) : (
+                        'Submit solution'
+                    )}
+                </button>
             </div>
 
-            <Editor
-                height="500px"
-                language={getMonacoLanguage(language)}
-                value={code}
-                onChange={handleCodeChange}
-                theme="vs-dark"
-                options={{
-                    minimap: { enabled: false },
-                    fontSize: 14,
-                    scrollBeyondLastLine: false,
-                    wordWrap: 'on',
-                    automaticLayout: true,
-                    tabSize: 4,
-                }}
-            />
+            <div className="editor-body">
+                <Editor
+                    height="100%"
+                    language={getMonacoLanguage(language)}
+                    value={code}
+                    onChange={handleCodeChange}
+                    beforeMount={defineEditorTheme}
+                    theme="codeduel"
+                    loading={<span className="editor-loading">Loading editor…</span>}
+                    options={{
+                        minimap: { enabled: false },
+                        fontSize: 14,
+                        fontFamily: "'JetBrains Mono Variable', ui-monospace, Menlo, monospace",
+                        lineHeight: 22,
+                        padding: { top: 14, bottom: 14 },
+                        scrollBeyondLastLine: false,
+                        wordWrap: 'on',
+                        automaticLayout: true,
+                        tabSize: 4,
+                        renderLineHighlight: 'line',
+                    }}
+                />
+            </div>
         </div>
     );
+}
+
+// Matches the editor to the dark slab it sits in
+function defineEditorTheme(monaco) {
+    monaco.editor.defineTheme('codeduel', {
+        base: 'vs-dark',
+        inherit: true,
+        rules: [],
+        colors: {
+            'editor.background': '#15172B',
+            'editor.lineHighlightBackground': '#1F2240',
+            'editorLineNumber.foreground': '#5E6285',
+            'editorLineNumber.activeForeground': '#C9CBE0',
+            'editorGutter.background': '#15172B',
+            'editorCursor.foreground': '#FFFFFF',
+            'editor.selectionBackground': '#2B50FF66',
+            'scrollbarSlider.background': '#FFFFFF1F',
+            'scrollbarSlider.hoverBackground': '#FFFFFF33',
+        },
+    });
 }
 
 // Utility function to handle escaped newlines from backend

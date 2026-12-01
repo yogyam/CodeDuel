@@ -6,7 +6,6 @@ import PublicLanding from './components/PublicLanding';
 import LoginPage from './components/LoginPage';
 import SignupPage from './components/SignupPage';
 import Dashboard from './components/Dashboard';
-import RoomPage from './components/RoomPage';
 import GameRoom from './components/GameRoom';
 
 /**
@@ -32,14 +31,8 @@ function App() {
                 </ProtectedRoute>
               }
             />
-            <Route
-              path="/room"
-              element={
-                <ProtectedRoute>
-                  <RoomPage />
-                </ProtectedRoute>
-              }
-            />
+            {/* Creating and joining rooms now lives on the dashboard */}
+            <Route path="/room" element={<Navigate to="/dashboard" replace />} />
             <Route
               path="/game/:roomId"
               element={

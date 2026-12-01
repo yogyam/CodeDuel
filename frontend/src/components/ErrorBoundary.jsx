@@ -32,61 +32,39 @@ class ErrorBoundary extends Component {
     render() {
         if (this.state.hasError) {
             return (
-                <div style={{
-                    minHeight: '100vh',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                    padding: '2rem'
-                }}>
-                    <div style={{
-                        background: 'white',
-                        borderRadius: '16px',
-                        padding: '3rem',
-                        maxWidth: '600px',
-                        textAlign: 'center',
-                        boxShadow: '0 20px 60px rgba(0,0,0,0.3)'
-                    }}>
-                        <h1 style={{ fontSize: '3rem', marginBottom: '1rem' }}>😢</h1>
-                        <h2 style={{ color: '#333', marginBottom: '1rem' }}>Oops! Something went wrong</h2>
-                        <p style={{ color: '#666', marginBottom: '2rem' }}>
-                            We're sorry for the inconvenience. The application encountered an unexpected error.
-                        </p>
-                        <button
-                            onClick={() => window.location.href = '/'}
-                            style={{
-                                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                color: 'white',
-                                border: 'none',
-                                padding: '1rem 2rem',
-                                borderRadius: '8px',
-                                fontSize: '1rem',
-                                fontWeight: '600',
-                                cursor: 'pointer'
-                            }}
-                        >
-                            Return to Home
-                        </button>
-                        {import.meta.env.DEV && this.state.error && (
-                            <details style={{ marginTop: '2rem', textAlign: 'left' }}>
-                                <summary style={{ cursor: 'pointer', color: '#667eea' }}>
-                                    Error Details (Development Only)
-                                </summary>
-                                <pre style={{
-                                    background: '#f5f5f5',
-                                    padding: '1rem',
-                                    borderRadius: '4px',
-                                    overflow: 'auto',
-                                    fontSize: '0.875rem',
-                                    marginTop: '1rem'
-                                }}>
-                                    {this.state.error.toString()}
-                                    {this.state.errorInfo && this.state.errorInfo.componentStack}
-                                </pre>
-                            </details>
-                        )}
-                    </div>
+                <div className="wrap" style={{ paddingTop: 96, paddingBottom: 96, maxWidth: 640 }}>
+                    <h1 className="display" style={{ fontSize: '3rem' }}>Something broke on this page</h1>
+                    <p style={{ marginTop: 14, color: 'var(--ink-2)' }}>
+                        The page hit an error it couldn't recover from. Going back to the start usually
+                        clears it. If you were in a room, rejoin with the same code.
+                    </p>
+                    <button
+                        type="button"
+                        className="btn btn-primary"
+                        style={{ marginTop: 24 }}
+                        onClick={() => window.location.href = '/'}
+                    >
+                        Go to the home page
+                    </button>
+                    {import.meta.env.DEV && this.state.error && (
+                        <details style={{ marginTop: 32 }}>
+                            <summary style={{ cursor: 'pointer', color: 'var(--ink-2)' }}>
+                                Error details (development only)
+                            </summary>
+                            <pre style={{
+                                background: 'var(--surface)',
+                                border: '1px solid var(--line)',
+                                padding: 16,
+                                borderRadius: 10,
+                                overflow: 'auto',
+                                fontSize: '0.875rem',
+                                marginTop: 12
+                            }}>
+                                {this.state.error.toString()}
+                                {this.state.errorInfo && this.state.errorInfo.componentStack}
+                            </pre>
+                        </details>
+                    )}
                 </div>
             );
         }

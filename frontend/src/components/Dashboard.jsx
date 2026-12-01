@@ -1,67 +1,134 @@
-import React, { useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
+import apiService from '../services/apiService';
 import Navbar from './Navbar';
 import './Dashboard.css';
 
+// Room IDs are six characters, uppercase letters and digits
+const ROOM_ID_REGEX = /^[A-Z0-9]{6}$/;
+
 /**
- * Dashboard - Home page after login
- * Shows welcome and quick actions to create or join room
+ * Dashboard: the signed-in home page. Open a new room or join one by code.
  */
 function Dashboard() {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const [searchParams, setSearchParams] = useSearchParams();
+    const [roomId, setRoomId] = useState('');
+    const [creating, setCreating] = useState(false);
+    const [joining, setJoining] = useState(false);
+    const [createError, setCreateError] = useState('');
+    const [joinError, setJoinError] = useState('');
 
-    // Extract token from URL after OAuth redirect
-    useEffect(() => {
-        const token = searchParams.get('token');
-        if (token) {
-            // Store token in localStorage
-            localStorage.setItem('jwtToken', token);
+    const handle = user?.username;
+    const busy = creating || joining;
 
-            // Clean up URL (remove token from query params)
-            searchParams.delete('token');
-            setSearchParams(searchParams);
+    const handleCreateRoom = async () => {
+        setCreateError('');
+        setCreating(true);
 
-            // Reload to update auth context
-            window.location.reload();
+        try {
+            const response = await apiService.createRoom(handle);
+            navigate(`/game/${response.roomId}`);
+        } catch (err) {
+            console.error('Error creating room:', err);
+            setCreateError('The room couldn\'t be created. Check your connection and try again.');
+            setCreating(false);
         }
-    }, [searchParams, setSearchParams]);
+    };
+
+    const handleJoinRoom = async (e) => {
+        e.preventDefault();
+        setJoinError('');
+
+        if (!ROOM_ID_REGEX.test(roomId)) {
+            setJoinError('Room codes are 6 letters and numbers, like 7C4E1A.');
+            return;
+        }
+
+        setJoining(true);
+
+        try {
+            // Verify the room exists before navigating to it
+            await apiService.getRoomInfo(roomId);
+            navigate(`/game/${roomId}`);
+        } catch (err) {
+            console.error('Error joining room:', err);
+            setJoinError('No open room has that code. Check it with whoever sent it.');
+            setJoining(false);
+        }
+    };
 
     return (
-        <div className="dashboard">
+        <div className="page">
             <Navbar />
 
-            <div className="dashboard-content">
-                <h1 className="welcome">Welcome, {user?.username}! 👋</h1>
-                <p className="welcome-subtitle">Ready to race against your friends?</p>
+            <main className="wrap dashboard">
+                <h1 className="display dashboard-title">Start a duel</h1>
+                <p className="dashboard-sub">
+                    Open a room and send the code to a friend, or join theirs.
+                </p>
 
-                <div className="action-cards">
-                    <div className="action-card" onClick={() => navigate('/room')}>
-                        <div className="card-icon">🚀</div>
-                        <h2>Create New Room</h2>
-                        <p>Start a new coding challenge and invite friends</p>
-                        <button className="card-btn">Create Room →</button>
-                    </div>
+                <div className="dashboard-actions">
+                    <section className="panel action action-create" aria-labelledby="create-title">
+                        <h2 id="create-title" className="action-title">Open a room</h2>
+                        <p className="action-body">
+                            You host the round, so you choose the topic and difficulty.
+                        </p>
+                        {createError && (
+                            <div className="notice notice-error" role="alert">{createError}</div>
+                        )}
+                        <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={handleCreateRoom}
+                            disabled={busy}
+                        >
+                            {creating ? 'Creating room…' : 'Create room'}
+                        </button>
+                    </section>
 
-                    <div className="action-card" onClick={() => navigate('/room')}>
-                        <div className="card-icon">★</div>
-                        <h2>Join Room</h2>
-                        <p>Enter a room ID to join an existing challenge</p>
-                        <button className="card-btn">Join Room →</button>
-                    </div>
+                    <section className="panel action action-join" aria-labelledby="join-title">
+                        <h2 id="join-title" className="action-title">Join a room</h2>
+                        <form onSubmit={handleJoinRoom} className="join-form" noValidate>
+                            <div>
+                                <label className="label" htmlFor="room-code">Room code</label>
+                                <input
+                                    id="room-code"
+                                    className="field room-code-field"
+                                    type="text"
+                                    inputMode="text"
+                                    autoComplete="off"
+                                    spellCheck="false"
+                                    maxLength={6}
+                                    placeholder="7C4E1A"
+                                    value={roomId}
+                                    onChange={(e) => {
+                                        setRoomId(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+                                        setJoinError('');
+                                    }}
+                                    disabled={busy}
+                                />
+                            </div>
+                            {joinError && (
+                                <div className="notice notice-error" role="alert">{joinError}</div>
+                            )}
+                            <button type="submit" className="btn btn-ghost" disabled={busy}>
+                                {joining ? 'Joining…' : 'Join room'}
+                            </button>
+                        </form>
+                    </section>
                 </div>
 
-                {/* Optional: Recent Activity */}
-                <div className="recent-section">
-                    <h3>Quick Tips</h3>
-                    <ul className="tips-list">
-                        <li>Share room IDs with friends to compete together</li>
-                        <li>First to solve wins the race!</li>
-                    </ul>
-                </div>
-            </div>
+                <section className="dashboard-rules" aria-labelledby="rules-title">
+                    <h2 id="rules-title" className="rules-title">How a round works</h2>
+                    <ol className="rules">
+                        <li>The host picks a topic and difficulty, then one of three generated problems.</li>
+                        <li>Everyone in the room gets the same statement at the same moment.</li>
+                        <li>Submit as often as you like. The first solution to pass every test wins.</li>
+                    </ol>
+                </section>
+            </main>
         </div>
     );
 }

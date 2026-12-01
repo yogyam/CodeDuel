@@ -1,0 +1,61 @@
+.auth-bar {
+    padding-top: 20px;
+    padding-bottom: 20px;
+}
+
+.auth-main {
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    padding: 40px 24px 72px;
+}
+
+.auth-title {
+    font-size: 2.75rem;
+}
+
+.auth-sub {
+    margin-top: 10px;
+    color: var(--ink-2);
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin-top: 28px;
+}
+
+.auth-or {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 22px 0;
+    font-size: 0.9rem;
+    color: var(--ink-2);
+}
+
+.auth-or::before,
+.auth-or::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+}
+
+.google-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.auth-switch {
+    margin-top: 28px;
+    color: var(--ink-2);
+}
+
+.auth-switch a {
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
