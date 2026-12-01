@@ -1,0 +1,41 @@
+.pips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.pip {
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+    background: rgba(21, 23, 43, 0.12);
+}
+
+.pip-passed {
+    background: var(--pass);
+}
+
+/* On the dark slab the empty pips need a lighter track. */
+.on-slab .pip {
+    background: rgba(255, 255, 255, 0.16);
+}
+
+.on-slab .pip-passed {
+    background: #2fd39a;
+}
+
+/* Landing page only: tests tick over one at a time, once. */
+.pips-animated .pip-passed {
+    animation: pip-fill 220ms ease-out both;
+}
+
+@keyframes pip-fill {
+    from {
+        background: rgba(255, 255, 255, 0.16);
+        transform: scale(0.6);
+    }
+    to {
+        background: #2fd39a;
+        transform: scale(1);
+    }
+}

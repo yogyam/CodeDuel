@@ -1,24 +1,31 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import DOMPurify from 'dompurify';
 import { useAuth } from '../contexts/AuthContext';
 import webSocketService from '../services/WebSocketService';
+import apiService from '../services/apiService';
+import { withColors, initialOf, parseTestProgress } from '../utils/players';
+import Navbar from './Navbar';
 import GameFilters from './GameFilters';
 import ProblemTitleSelector from './ProblemTitleSelector';
 import CodeEditor from './CodeEditor';
-import DOMPurify from 'dompurify';
+import TestPips from './TestPips';
 import './GameRoom.css';
 
-// Get backend URL from environment
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+const STATUS_LABELS = {
+  WAITING: 'In the lobby',
+  SOLVING: 'Solving',
+  WON: 'Won'
+};
 
 /**
  * Game Room Component
- * Displays the game room with users, problem, and status
+ * Lobby, live race and result for one room. State arrives over the room's WebSocket topic.
  */
 function GameRoom() {
   const { roomId } = useParams(); // Get roomId from URL
   const navigate = useNavigate();
-  const { user } = useAuth(); // Removed token - authentication via cookies
+  const { user } = useAuth();
   const handle = user?.username || 'anonymous';
   const [gameState, setGameState] = useState({
     state: 'WAITING',
@@ -27,7 +34,6 @@ function GameRoom() {
     winnerId: null,
     message: ''
   });
-  const [selectedRating, setSelectedRating] = useState(1200);
   const [gameFilters, setGameFilters] = useState({
     category: 'DYNAMIC_PROGRAMMING',
     difficulty: 'MEDIUM',
@@ -37,9 +43,15 @@ function GameRoom() {
   // Two-step generation states
   const [generationStep, setGenerationStep] = useState('WAITING'); // WAITING | GENERATING_TITLES | SELECTING_TITLE | GENERATING_PROBLEM
   const [titleOptions, setTitleOptions] = useState([]);
-  const [selectedTitle, setSelectedTitle] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generationStatus, setGenerationStatus] = useState('');
+  const [generationError, setGenerationError] = useState('');
+
+  const [connected, setConnected] = useState(false);
+  const [roomMissing, setRoomMissing] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const players = useMemo(() => withColors(gameState.users), [gameState.users]);
 
   // Derive isHost from gameState instead of separate state
   const isHost = useMemo(() => {
@@ -47,23 +59,23 @@ function GameRoom() {
     return currentUser?.host || false;
   }, [gameState.users, user?.username]);
 
-  const [connected, setConnected] = useState(false);
-  const [room, setRoom] = useState(null);
-  const [currentProblem, setCurrentProblem] = useState(null);
-  const [users, setUsers] = useState([]);
-  const [code, setCode] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [timeElapsed, setTimeElapsed] = useState(0);
-  const [isTimerRunning, setIsTimerRunning] = useState(false);
+  // A room only lives while someone is in it, so a stale link can point at nothing
+  useEffect(() => {
+    let cancelled = false;
+    apiService.getRoomInfo(roomId).catch((error) => {
+      if (!cancelled && error.response?.status === 404) {
+        setRoomMissing(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [roomId]);
 
-  // Difficulty options
-  const difficultyOptions = [800, 900, 1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000];
-
-  // Initialize WebSocket connection with JWT token
+  // Initialize WebSocket connection
   useEffect(() => {
     webSocketService.connect(() => {
-      console.log('Connected to WebSocket');
-      setConnected(true); // Keep this to indicate connection status
+      setConnected(true);
 
       // Subscribe to room updates
       webSocketService.subscribe(`/topic/room/${roomId}`, (update) => {
@@ -88,7 +100,7 @@ function GameRoom() {
         roomId: roomId,
         handle: handle
       });
-    }); // Removed token - authentication via cookies
+    });
 
     // Cleanup on unmount
     return () => {
@@ -98,7 +110,7 @@ function GameRoom() {
       }
       webSocketService.disconnect();
     };
-  }, [roomId, handle]); // Removed token dependency
+  }, [roomId, handle]);
 
   /**
    * Step 1: Generate title options (host only)
@@ -108,143 +120,78 @@ function GameRoom() {
 
     // Idempotency check - prevent double-clicking
     if (isGenerating || generationStep !== 'WAITING') {
-      console.log('Generation already in progress, ignoring duplicate request');
       return;
     }
 
     setGenerationStep('GENERATING_TITLES');
     setIsGenerating(true);
-    setGenerationStatus('Generating problem options...');
+    setGenerationError('');
+    setGenerationStatus('Writing three problem ideas…');
 
     try {
-      // Create AbortController for timeout
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30 second timeout
-
-      const response = await fetch(`${API_URL}/api/game/generate-titles`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include', // Send cookies for authentication
-        body: JSON.stringify(gameFilters),
-        signal: controller.signal
-      });
-
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        throw new Error('Failed to generate titles');
-      }
-
-      const data = await response.json();
+      const data = await apiService.generateTitles(gameFilters);
       setTitleOptions(data.options);
       setGenerationStep('SELECTING_TITLE');
-      setIsGenerating(false);
-      setGenerationStatus('');
     } catch (error) {
       console.error('Error generating titles:', error);
-
-      let errorMessage = 'Failed to generate titles';
-      if (error.name === 'AbortError') {
-        errorMessage = 'Request timed out. Please try again.';
-      }
-
-      setGenerationStatus(errorMessage);
-      setIsGenerating(false);
+      setGenerationError(
+        error.code === 'ECONNABORTED'
+          ? 'The problem generator took too long to answer. Try again.'
+          : 'The problem ideas couldn\'t be generated. Try again.'
+      );
       setGenerationStep('WAITING');
+    } finally {
+      setIsGenerating(false);
+      setGenerationStatus('');
     }
   };
 
   /**
-   * Step 2: User selects a title and generates full problem
+   * Step 2: Host selects a title, the full problem is generated, and the round starts
    */
   const handleTitleSelect = async (title) => {
     if (!isHost) return;
 
     // Idempotency check - prevent double-clicking
     if (isGenerating || generationStep !== 'SELECTING_TITLE') {
-      console.log('Generation already in progress, ignoring duplicate request');
       return;
     }
 
-    setSelectedTitle(title);
     setGenerationStep('GENERATING_PROBLEM');
     setIsGenerating(true);
-    setGenerationStatus('Generating full problem...');
+    setGenerationError('');
+    setGenerationStatus(`Writing “${title.title}” and its tests. This can take up to a minute.`);
 
     try {
-      const response = await fetch(`${API_URL}/api/game/generate-problem-from-title`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        credentials: 'include', // Send cookies for authentication
-        body: JSON.stringify({
-          filter: gameFilters,
-          selectedTitle: title
-        })
-      });
-
-      if (!response.ok) {
-        throw new Error('Failed to generate problem');
-      }
-
-      const problem = await response.json();
+      const problem = await apiService.generateProblemFromTitle(gameFilters, title);
 
       // Validate problem was returned
       if (!problem || !problem.problemId) {
         throw new Error('Invalid problem response');
       }
 
-      // Now start the game with the generated problem via WebSocket
-      try {
-        webSocketService.send(`/app/game/${roomId}/start`, {
-          problemId: problem.problemId
-        });
-      } catch (wsError) {
-        console.error('WebSocket send error:', wsError);
-        throw new Error('Failed to start game via WebSocket');
-      }
-
+      // Start the game with the generated problem via WebSocket.
+      // The room's next state update clears the generating flag.
+      webSocketService.send(`/app/game/${roomId}/start`, {
+        problemId: problem.problemId
+      });
     } catch (error) {
       console.error('Error generating problem:', error);
-
-      // Provide user-friendly error message
-      let errorMessage = 'Failed to generate problem';
-      if (error.name === 'AbortError') {
-        errorMessage = 'Request timed out. Please try again.';
-      } else if (error.message) {
-        errorMessage = error.message;
-      }
-
-      setGenerationStatus(errorMessage);
+      setGenerationError(
+        error.code === 'ECONNABORTED'
+          ? 'The problem generator took too long to answer. Pick an option to try again.'
+          : 'That problem couldn\'t be generated. Pick an option to try again.'
+      );
+      setGenerationStatus('');
       setIsGenerating(false);
       setGenerationStep('SELECTING_TITLE'); // Allow retry
     }
   };
 
-  /**
-   * Legacy: Starts the game directly (for backward compatibility)
-   */
-  const handleStartGame = () => {
-    if (!isHost) return;
-
-    setIsGenerating(true);
-    setGenerationStatus('Preparing to generate problem...');
-
-    webSocketService.send(`/app/game/${roomId}/start`, {
-      description: gameFilters.description
-    });
-  };
-
   const handleCodeSubmit = async (code, language) => {
     if (!gameState?.problem?.problemId) {
-      alert('No problem loaded yet!');
       return;
     }
-
-    console.log('Submitting code:', { language, codeLength: code.length });
 
     webSocketService.send(`/app/game/${roomId}/submit`, {
       code,
@@ -253,331 +200,330 @@ function GameRoom() {
     });
   };
 
-  /**
-   * Gets badge class based on user status
-   */
-  const getUserStatusBadge = (status) => {
-    switch (status) {
-      case 'WAITING':
-        return 'badge badge-waiting';
-      case 'SOLVING':
-        return 'badge badge-solving';
-      case 'WON':
-        return 'badge badge-won';
-      default:
-        return 'badge';
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(roomId);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (error) {
+      console.error('Could not copy room code:', error);
     }
   };
 
-  /**
-   * Renders the loading screen while AI generates problem
-   */
-  const renderLoadingScreen = () => (
-    <div className="min-h-screen flex items-center justify-center bg-white">
-      <div className="text-center">
-        {/* Animated Spinner */}
-        <div className="mb-4 flex justify-center">
-          <div className="w-16 h-16 border-4 border-gray-200 border-t-blue-600 rounded-full animate-spin"></div>
-        </div>
+  const leaveRoom = () => navigate('/dashboard');
 
-        {/* Simple Text */}
-        <p className="text-xl text-gray-700">
-          Loading Question Generation...
-        </p>
-      </div>
-    </div>
+  /**
+   * One row per player: coloured tile, name and what they are doing
+   */
+  const renderPlayer = (player, statusLabel) => (
+    <li key={player.username} className="player" style={{ '--player': player.color }}>
+      <span className="player-tile">{initialOf(player.username)}</span>
+      <span className="player-name">
+        {player.username}
+        {player.username === user?.username && <span className="player-you"> (you)</span>}
+      </span>
+      {player.host && <span className="tag">Host</span>}
+      <span className={`player-status ${player.status === 'WON' ? 'player-status-won' : ''}`}>
+        {statusLabel || STATUS_LABELS[player.status] || player.status}
+      </span>
+    </li>
   );
 
   /**
    * Renders the waiting lobby
    */
-  const renderWaitingLobby = () => (
-    <div className="space-y-6">
-      <div className="text-center">
-        <h2 className="text-2xl font-bold mb-2">Waiting for players...</h2>
-        <p className="text-gray-600">Share this Room ID with your friends:</p>
-        <div className="mt-3 flex items-center justify-center gap-2">
-          <span className="text-3xl font-mono font-bold text-coderace-blue">
-            {roomId}
-          </span>
-          <button
-            onClick={() => navigator.clipboard.writeText(roomId)}
-            className="btn-secondary py-2 px-4 text-sm"
-          >
-            Copy
-          </button>
-        </div>
-      </div>
+  const renderWaitingLobby = () => {
+    const playerCount = players.length;
+    const host = players.find(p => p.host);
 
-      {/* Users List */}
-      <div className="card">
-        <h3 className="font-semibold mb-3">Players ({gameState.users?.length || 0})</h3>
-        <div className="space-y-2">
-          {gameState.users?.map((user, index) => (
-            <div
-              key={index}
-              className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-coderace-blue rounded-full flex items-center justify-center text-white font-bold">
-                  {user.username[0].toUpperCase()}
-                </div>
-                <div>
-                  <div className="font-semibold">{user.username}</div>
-                  {user.host && (
-                    <span className="text-xs text-coderace-blue">Host</span>
-                  )}
-                </div>
+    let heading = 'Waiting for a challenger';
+    if (playerCount >= 2) {
+      heading = isHost
+        ? 'Everyone\'s here. Pick the problem.'
+        : `Waiting for ${host?.username || 'the host'} to pick a problem`;
+    }
+
+    return (
+      <main className="wrap lobby">
+        <h1 className="display lobby-title">{heading}</h1>
+
+        <div className="lobby-grid">
+          <div className="lobby-side">
+            <section className="panel lobby-code" aria-labelledby="code-title">
+              <h2 id="code-title" className="lobby-label">Room code</h2>
+              <div className="lobby-code-row">
+                <span className="room-code">{roomId}</span>
+                <button type="button" className="btn btn-ghost" onClick={handleCopyCode}>
+                  {copied ? 'Copied' : 'Copy code'}
+                </button>
               </div>
-              <span className={getUserStatusBadge(user.status)}>
-                {user.status}
-              </span>
-            </div>
-          ))}
+              <p className="hint">Send this to your opponent. They enter it under Join a room.</p>
+            </section>
+
+            <section className="panel lobby-players" aria-labelledby="players-title">
+              <h2 id="players-title" className="lobby-label">
+                Players ({playerCount})
+              </h2>
+              <ul className="players">
+                {players.map(player => renderPlayer(player))}
+                {playerCount < 2 && (
+                  <li className="player player-empty">
+                    <span className="player-tile player-tile-empty" />
+                    <span className="player-name">Open seat</span>
+                  </li>
+                )}
+              </ul>
+            </section>
+          </div>
+
+          <section className="panel lobby-setup" aria-live="polite">
+            {renderSetup(playerCount)}
+          </section>
         </div>
-      </div>
+      </main>
+    );
+  };
 
+  /**
+   * The right-hand side of the lobby: problem setup for the host, a status line for everyone else
+   */
+  const renderSetup = (playerCount) => {
+    if (isGenerating) {
+      return (
+        <div className="setup-progress" role="status">
+          <span className="spinner" />
+          <p>{generationStatus || 'Writing the problem…'}</p>
+        </div>
+      );
+    }
 
-      {/* Game Filters (Host can edit, others view only) */}
-      {generationStep === 'WAITING' && (
-        <GameFilters
-          onFiltersChange={setGameFilters}
-          isHost={isHost}
-          initialFilters={gameFilters}
-        />
-      )}
+    if (!isHost) {
+      return (
+        <>
+          <h2 className="setup-title">The host sets up the problem</h2>
+          <p className="setup-sub">
+            The round starts for everyone at the same moment, as soon as the host picks one.
+          </p>
+        </>
+      );
+    }
 
-      {/* Title Selector (shown after titles are generated) */}
-      {generationStep === 'SELECTING_TITLE' && (
-        <ProblemTitleSelector
-          titleOptions={titleOptions}
-          onSelect={handleTitleSelect}
-          isLoading={false}
-        />
-      )}
-
-      {/* Generate Titles / Start Game Button (Host Only) */}
-      {isHost && generationStep === 'WAITING' && (
-        <div className="card">
+    if (generationStep === 'SELECTING_TITLE') {
+      return (
+        <>
+          <h2 className="setup-title">Pick a problem</h2>
+          <p className="setup-sub">The round starts as soon as the one you pick is ready.</p>
+          {generationError && (
+            <div className="notice notice-error" role="alert">{generationError}</div>
+          )}
+          <ProblemTitleSelector titleOptions={titleOptions} onSelect={handleTitleSelect} />
           <button
-            className="btn-primary w-full"
-            onClick={handleGenerateTitles}
-            disabled={(gameState.users?.length || 0) < 2}
+            type="button"
+            className="btn btn-quiet setup-back"
+            onClick={() => {
+              setGenerationError('');
+              setGenerationStep('WAITING');
+            }}
           >
-            {(gameState.users?.length || 0) < 2 ? 'Waiting for more players...' : 'Generate Problem Options'}
+            Change topic or difficulty
           </button>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <h2 className="setup-title">Problem setup</h2>
+        <GameFilters onFiltersChange={setGameFilters} initialFilters={gameFilters} />
+        {generationError && (
+          <div className="notice notice-error" role="alert">{generationError}</div>
+        )}
+        <div className="setup-action">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleGenerateTitles}
+            disabled={playerCount < 2}
+          >
+            Generate problem options
+          </button>
+          {playerCount < 2 && (
+            <span className="hint setup-hint">You can generate once a second player joins.</span>
+          )}
         </div>
-      )}
-    </div>
-  );
+      </>
+    );
+  };
 
   /**
    * Renders the active game
    */
-  const renderActiveGame = () => (
-    <div className="space-y-6">
-      {/* Problem Card */}
-      <div className="card bg-gradient-to-r from-blue-500 to-blue-600 text-white">
-        <div className="flex items-start justify-between mb-4">
-          <div>
-            <h2 className="text-2xl font-bold mb-2">
-              {gameState.problem?.name}
-            </h2>
-            <div className="flex gap-2 items-center">
-              <span className="badge bg-white text-blue-600">
-                Rating: {gameState.problem?.rating}
-              </span>
-              <span className="badge bg-white text-blue-600">
-                {gameState.problem?.contestId}{gameState.problem?.index}
-              </span>
-            </div>
-          </div>
-        </div>
+  const renderActiveGame = () => {
+    const problem = gameState.problem;
 
-        {/* Tags */}
-        <div className="flex flex-wrap gap-2 mb-4">
-          {gameState.problem?.tags?.map((tag, index) => (
-            <span key={index} className="badge bg-blue-400 text-white">
-              {tag}
-            </span>
-          ))}
-        </div>
+    return (
+      <main className="race">
+        <ul className="race-bar" aria-label="Players">
+          {players.map(player => renderPlayer(player))}
+        </ul>
 
-        {/* Problem Description */}
-        {gameState.problem?.description ? (
-          <div className="problem-section bg-white text-gray-900 p-6 rounded-lg mb-4 max-h-[500px] overflow-y-auto">
-            <h3>Problem Description</h3>
-            <div
-              className="problem-content"
-              style={{ whiteSpace: 'pre-wrap' }}
-              dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(
-                  gameState.problem.description.replace(/\\n/g, '\n')
-                )
-              }}
-            />
-          </div>
-        ) : (
-          <div className="problem-section bg-white text-gray-900 p-6 rounded-lg mb-4">
-            <p className="problem-unavailable">
-              ⚠️ Problem description temporarily unavailable.
-              <a
-                href={`https://programming.com/problemset/problem/${gameState.problem?.contestId}/${gameState.problem?.index}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ marginLeft: '8px' }}
-              >
-                View on Programming →
-              </a>
-            </p>
-          </div>
-        )}
+        <div className="arena">
+          <section className="panel statement" aria-labelledby="problem-title">
+            <header className="statement-head">
+              <h1 id="problem-title" className="display statement-title">{problem?.name}</h1>
+              <div className="statement-meta">
+                {problem?.rating != null && <span className="tag">Rating {problem.rating}</span>}
+                {problem?.tags?.map((tag, index) => (
+                  <span key={index} className="tag">{tag}</span>
+                ))}
+              </div>
+            </header>
 
-        {/* Problem Link */}
+            {problem?.description ? (
+              <div
+                className="problem-content statement-body"
+                style={{ whiteSpace: 'pre-wrap' }}
+                dangerouslySetInnerHTML={{
+                  __html: DOMPurify.sanitize(
+                    problem.description.replace(/\\n/g, '\n')
+                  )
+                }}
+              />
+            ) : (
+              <p className="statement-body statement-missing">
+                The statement for this problem didn't load. Leave the room and start a new round.
+              </p>
+            )}
+          </section>
 
-
-        {/* Code Editor - Only show when game is in progress */}
-        {gameState.state === 'STARTED' && (
-          <div className="code-editor-section">
-            <h2 className="text-2xl font-bold mb-4">Code Editor</h2>
+          <section className="workbench" aria-label="Your solution">
             <CodeEditor
               onSubmit={handleCodeSubmit}
-              problemId={gameState.problem?.problemId}
               disabled={false}
-              skeletonCode={gameState.problem?.skeletonCode}
+              skeletonCode={problem?.skeletonCode}
             />
+            {renderVerdict()}
+          </section>
+        </div>
+      </main>
+    );
+  };
+
+  /**
+   * The room's latest message. Judged submissions arrive as "Tests passed: 8/12",
+   * which we draw as one square per test.
+   */
+  const renderVerdict = () => {
+    const message = gameState.message;
+    if (!message) return null;
+
+    const progress = parseTestProgress(message);
+    if (progress) {
+      return (
+        <div className="panel verdict" role="status">
+          <div>
+            <p className="verdict-title">
+              {progress.passed} of {progress.total} tests passed
+            </p>
+            <p className="verdict-sub">Latest submission in this room</p>
           </div>
-        )}
-      </div>
-
-      {/* Status Board */}
-      <div className="card">
-        <h3 className="font-semibold mb-3">Race Status</h3>
-        <div className="space-y-2">
-          {gameState.users?.map((user, index) => (
-            <div
-              key={index}
-              className={`flex items-center justify-between p-3 rounded-lg ${user.status === 'WON' ? 'bg-green-100' : 'bg-gray-50'
-                }`}
-            >
-              <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold ${user.status === 'WON' ? 'bg-green-500' : 'bg-coderace-blue'
-                  }`}>
-                  {user.status === 'WON' ? '★' : user.username[0].toUpperCase()}
-                </div>
-                <div className="font-semibold">{user.username}</div>
-              </div>
-              <span className={getUserStatusBadge(user.status)}>
-                {user.status === 'SOLVING' ? 'Solving...' : user.status}
-              </span>
-            </div>
-          ))}
+          <TestPips passed={progress.passed} total={progress.total} />
         </div>
-      </div>
+      );
+    }
 
-      {/* Message */}
-      {gameState.message && (
-        <div className="card bg-blue-50 border-2 border-blue-200">
-          <p className="text-center text-coderace-blue font-semibold">
-            {gameState.message}
-          </p>
-        </div>
-      )}
-    </div>
-  );
+    const isError = /error/i.test(message);
+    return (
+      <div className={`notice ${isError ? 'notice-error' : 'notice-info'}`} role="status">
+        {message}
+      </div>
+    );
+  };
 
   /**
    * Renders the finished game
    */
   const renderFinishedGame = () => {
-    const winner = gameState.users?.find(u => u.sessionId === gameState.winnerId);
+    const winner =
+      players.find(p => p.sessionId === gameState.winnerId) ||
+      players.find(p => p.status === 'WON');
+    const iWon = winner && winner.username === user?.username;
 
     return (
-      <div className="space-y-6">
-        {/* Winner Announcement */}
-        <div className="card bg-gradient-to-r from-green-500 to-green-600 text-white text-center py-12">
-          <div className="text-6xl mb-4">★</div>
-          <h2 className="text-3xl font-bold mb-2">Winner!</h2>
-          <p className="text-2xl font-semibold">{winner?.handle}</p>
-        </div>
+      <main className="wrap finish">
+        <section className="result" style={{ '--player': winner?.color || 'var(--ink)' }}>
+          <p className="result-kicker">Round over</p>
+          <h1 className="display result-title">
+            {winner
+              ? (iWon ? 'You won the round' : `${winner.username} won the round`)
+              : 'The round is over'}
+          </h1>
+          {gameState.problem?.name && (
+            <p className="result-problem">Problem: {gameState.problem.name}</p>
+          )}
+        </section>
 
-        {/* Problem Info */}
-        <div className="card">
-          <h3 className="font-semibold mb-2">Problem Solved</h3>
-          <p className="text-lg">{gameState.problem?.name}</p>
-          <a
-            href={gameState.problem?.problemUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-coderace-blue hover:underline"
-          >
-            View Problem →
-          </a>
-        </div>
+        <section className="panel standings" aria-labelledby="standings-title">
+          <h2 id="standings-title" className="lobby-label">Final standings</h2>
+          <ul className="players">
+            {[...players]
+              .sort((a, b) => (b.status === 'WON') - (a.status === 'WON'))
+              .map(player => renderPlayer(
+                player,
+                player.status === 'WON' ? 'Solved it first' : 'Still solving'
+              ))}
+          </ul>
+        </section>
 
-        {/* Final Standings */}
-        <div className="card">
-          <h3 className="font-semibold mb-3">Final Standings</h3>
-          <div className="space-y-2">
-            {gameState.users?.map((user, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between p-3 bg-gray-50 rounded-lg"
-              >
-                <div className="flex items-center gap-3">
-                  <span className="text-xl">{user.status === 'WON' ? '★' : '—'}</span>
-                  <div className="font-semibold">{user.username}</div>
-                </div>
-                <span className={getUserStatusBadge(user.status)}>
-                  {user.status}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <button className="btn-primary w-full" onClick={() => navigate('/dashboard')}>
-          Leave Room
+        <button type="button" className="btn btn-primary" onClick={leaveRoom}>
+          Back to dashboard
         </button>
-      </div>
+      </main>
     );
   };
 
-  return (
-    <div className="min-h-screen p-4">
-      <div className="max-w-4xl mx-auto py-8">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="text-3xl font-bold text-coderace-blue">
-            CodeRace
-          </h1>
-          <button
-            className="text-gray-600 hover:text-gray-900"
-            onClick={() => navigate('/dashboard')}
-          >
-            ← Leave Room
+  const renderBody = () => {
+    if (roomMissing) {
+      return (
+        <main className="wrap room-missing">
+          <h1 className="display lobby-title">This room has closed</h1>
+          <p className="setup-sub">
+            Rooms close when everyone leaves. Open a new one from the dashboard, or check the
+            code with whoever sent it.
+          </p>
+          <button type="button" className="btn btn-primary" onClick={leaveRoom}>
+            Back to dashboard
           </button>
-        </div>
+        </main>
+      );
+    }
 
-        {/* Connection Status */}
-        {!connected && (
-          <div className="card bg-yellow-50 border-2 border-yellow-200 mb-4">
-            <p className="text-center text-yellow-800">
-              Connecting to room...
-            </p>
-          </div>
-        )}
+    if (!connected) {
+      return (
+        <main className="wrap room-connecting" role="status">
+          <span className="spinner" />
+          Connecting to room {roomId}…
+        </main>
+      );
+    }
 
-        {/* Render based on game state */}
-        {connected && (
-          <>
-            {isGenerating && renderLoadingScreen()}
-            {!isGenerating && gameState.state === 'WAITING' && renderWaitingLobby()}
-            {!isGenerating && gameState.state === 'STARTED' && renderActiveGame()}
-            {!isGenerating && gameState.state === 'FINISHED' && renderFinishedGame()}
-          </>
-        )}
-      </div>
+    if (gameState.state === 'STARTED') return renderActiveGame();
+    if (gameState.state === 'FINISHED') return renderFinishedGame();
+    return renderWaitingLobby();
+  };
+
+  return (
+    <div className={`page game-page ${gameState.state === 'STARTED' ? 'game-page-live' : ''}`}>
+      <Navbar wide={gameState.state === 'STARTED'}>
+        <span className="room-chip">
+          Room <span className="room-chip-code">{roomId}</span>
+        </span>
+        <button type="button" className="btn btn-ghost room-leave" onClick={leaveRoom}>
+          Leave room
+        </button>
+      </Navbar>
+
+      {renderBody()}
     </div>
   );
 }

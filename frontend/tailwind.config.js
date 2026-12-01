@@ -7,10 +7,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        'coderace-blue': '#2563eb',
-        'coderace-dark': '#1e293b',
-        'coderace-light': '#f8fafc',
-      }
+        paper: 'var(--paper)',
+        surface: 'var(--surface)',
+        ink: 'var(--ink)',
+        'ink-2': 'var(--ink-2)',
+        line: 'var(--line)',
+        'duel-blue': 'var(--blue)',
+        'duel-red': 'var(--red)',
+        pass: 'var(--pass)',
+      },
+      fontFamily: {
+        sans: ['"Archivo Variable"', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono Variable"', 'ui-monospace', 'monospace'],
+      },
     },
   },
   plugins: [],

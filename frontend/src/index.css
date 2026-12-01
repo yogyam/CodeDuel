@@ -2,77 +2,336 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * CodeDuel design tokens.
+ * Blue and red are reserved for the two sides of a duel (host and challenger);
+ * everything else stays ink on paper.
+ */
+:root {
+  --paper: #f4f5f9;
+  --surface: #ffffff;
+  --ink: #15172b;
+  --ink-2: #565a76;
+  --ink-3: #8d90a6;
+  --line: rgba(21, 23, 43, 0.12);
+  --line-strong: rgba(21, 23, 43, 0.28);
+
+  --blue: #2b50ff;
+  --blue-tint: #e9edff;
+  --red: #f0364f;
+  --red-tint: #fee9ec;
+  --violet: #7a3ff2;
+  --teal: #0b8f8a;
+
+  --pass: #0e9f6e;
+  --pass-tint: #e2f6ee;
+  --fail: #c81e3a;
+  --fail-tint: #fdebee;
+  --wait: #8a5b00;
+  --wait-tint: #fbf1d9;
+
+  --slab: #15172b;
+  --slab-2: #1f2240;
+  --slab-line: rgba(255, 255, 255, 0.14);
+  --slab-text: #e8e9f3;
+  --slab-text-2: #a4a7c2;
+
+  --r-s: 6px;
+  --r-m: 10px;
+  --r-l: 16px;
+
+  --font-sans: 'Archivo Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
 @layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
   body {
-    @apply bg-coderace-light text-coderace-dark;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--blue);
+    color: #fff;
   }
 }
 
 @layer components {
+  /* Scoreboard-style headline: the condensed cut of Archivo, set tight. */
+  .display {
+    font-stretch: 68%;
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: -0.012em;
+  }
+
+  .page {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid transparent;
+    border-radius: var(--r-m);
+    font-weight: 600;
+    font-size: 0.975rem;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
   .btn-primary {
-    @apply bg-coderace-blue text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed;
+    background: var(--ink);
+    color: #fff;
   }
 
-  .btn-secondary {
-    @apply bg-gray-200 text-coderace-dark px-6 py-3 rounded-lg font-semibold hover:bg-gray-300 transition-colors duration-200;
+  .btn-primary:hover:not(:disabled) {
+    background: #2a2d4d;
   }
 
-  .input-field {
-    @apply border-2 border-gray-300 rounded-lg px-4 py-3 focus:border-coderace-blue focus:outline-none transition-colors;
+  .btn-ghost {
+    background: var(--surface);
+    border-color: var(--line-strong);
+    color: var(--ink);
   }
 
-  .card {
-    @apply bg-white rounded-xl shadow-lg p-6;
+  .btn-ghost:hover:not(:disabled) {
+    border-color: var(--ink);
   }
 
-  .badge {
-    @apply px-3 py-1 rounded-full text-sm font-semibold;
+  .btn-quiet {
+    min-height: 36px;
+    padding: 0 12px;
+    background: transparent;
+    color: var(--ink-2);
+    font-weight: 500;
   }
 
-  .badge-waiting {
-    @apply bg-yellow-100 text-yellow-800;
+  .btn-quiet:hover:not(:disabled) {
+    color: var(--ink);
+    background: rgba(21, 23, 43, 0.06);
   }
 
-  .badge-solving {
-    @apply bg-blue-100 text-blue-800;
+  .btn-block {
+    width: 100%;
   }
 
-  .badge-won {
-    @apply bg-green-100 text-green-800;
+  /* Form fields */
+  .label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
   }
 
-  /* Problem content styling for Codeforces HTML */
+  .field {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 14px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-m);
+    color: var(--ink);
+    font-size: 1rem;
+    transition: border-color 120ms ease;
+  }
+
+  .field::placeholder {
+    color: var(--ink-3);
+  }
+
+  .field:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+
+  .field:disabled {
+    background: var(--paper);
+    color: var(--ink-2);
+  }
+
+  .hint {
+    margin-top: 6px;
+    font-size: 0.875rem;
+    color: var(--ink-2);
+  }
+
+  /* Surfaces */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-l);
+  }
+
+  .notice {
+    padding: 12px 14px;
+    border-radius: var(--r-m);
+    font-size: 0.95rem;
+    border: 1px solid transparent;
+  }
+
+  .notice-error {
+    background: var(--fail-tint);
+    border-color: rgba(200, 30, 58, 0.3);
+    color: #8f1128;
+  }
+
+  .notice-info {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--ink-2);
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+
+  /* Player tile: a small jersey-coloured square with the player's initial. */
+  .player-tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 9px;
+    background: var(--player, var(--ink));
+    color: #fff;
+    font-stretch: 75%;
+    font-weight: 800;
+    font-size: 1.05rem;
+  }
+
+  /* Problem statement (sanitised HTML from the generator) */
   .problem-content {
-    @apply text-base leading-relaxed;
+    font-size: 1rem;
+    line-height: 1.62;
+    max-width: 68ch;
   }
 
-  .problem-content h3 {
-    @apply font-bold text-lg mt-4 mb-2;
+  .problem-content h3,
+  .problem-content h4 {
+    margin: 1.5em 0 0.4em;
+    font-size: 1.02rem;
+    font-weight: 700;
   }
 
   .problem-content p {
-    @apply mb-3;
+    margin-bottom: 0.8em;
   }
 
   .problem-content pre {
-    @apply bg-gray-100 p-3 rounded my-2 overflow-x-auto font-mono text-sm;
+    margin: 0.6em 0 1em;
+    padding: 12px 14px;
+    overflow-x: auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--r-m);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    line-height: 1.55;
+    white-space: pre;
+  }
+
+  .problem-content code {
+    padding: 1px 5px;
+    background: var(--paper);
+    border-radius: 4px;
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+  }
+
+  .problem-content pre code {
+    padding: 0;
+    background: none;
   }
 
   .problem-content ul,
   .problem-content ol {
-    @apply ml-6 mb-3;
+    margin: 0 0 0.9em 1.3em;
+  }
+
+  .problem-content ul {
+    list-style: disc;
+  }
+
+  .problem-content ol {
+    list-style: decimal;
   }
 
   .problem-content li {
-    @apply mb-1;
+    margin-bottom: 0.25em;
   }
 
-  .problem-content code {
-    @apply bg-gray-100 px-1 rounded font-mono text-sm;
+  .problem-content strong {
+    font-weight: 700;
   }
+}
 
-  /* LaTeX formula styling */
-  .problem-content .math {
-    @apply my-2;
+.spinner {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 700ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
   }
 }

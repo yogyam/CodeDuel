@@ -1,165 +1,40 @@
-.title-selector {
-    padding: 24px;
-    background: rgba(30, 27, 75, 0.4);
-    border-radius: 16px;
-    backdrop-filter: blur(10px);
-}
-
-.title-selector.loading {
+.title-options {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 300px;
-    gap: 16px;
+    gap: 12px;
 }
 
-.loading-spinner {
-    width: 50px;
-    height: 50px;
-    border: 4px solid rgba(139, 92, 246, 0.3);
-    border-top-color: #8b5cf6;
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-.selector-title {
-    font-size: 24px;
-    font-weight: 700;
-    color: #ffffff;
-    margin: 0 0 8px 0;
-}
-
-.selector-subtitle {
-    font-size: 14px;
-    color: #e5e7eb;
-    margin: 0 0 24px 0;
-}
-
-.title-options {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 20px;
-}
-
-.title-card {
-    background: linear-gradient(135deg, rgba(30, 27, 75, 0.9) 0%, rgba(20, 18, 50, 0.95) 100%);
-    border: 2px solid rgba(139, 92, 246, 0.5);
-    border-radius: 16px;
-    padding: 24px;
+.title-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    width: 100%;
+    padding: 18px 20px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-m);
+    text-align: left;
     cursor: pointer;
-    transition: all 0.3s ease;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+    transition: border-color 120ms ease, background-color 120ms ease;
 }
 
-.title-card::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(135deg, rgba(139, 92, 246, 0.2) 0%, rgba(59, 130, 246, 0.15) 100%);
-    opacity: 0;
-    transition: opacity 0.3s ease;
+.title-option:hover:not(:disabled) {
+    border-color: var(--ink);
+    background: var(--paper);
 }
 
-.title-card:hover::before {
-    opacity: 1;
+.title-option:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
 }
 
-.title-card:hover {
-    border-color: rgba(139, 92, 246, 0.8);
-    transform: translateY(-4px);
-    box-shadow: 0 12px 24px rgba(139, 92, 246, 0.3), 0 4px 8px rgba(0, 0, 0, 0.4);
-}
-
-.title-card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-    position: relative;
-    z-index: 1;
-}
-
-.option-number {
-    font-size: 12px;
-    font-weight: 600;
-    color: #8b5cf6;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-}
-
-.concept-tag {
-    background: rgba(139, 92, 246, 0.2);
-    color: #ffffff;
-    padding: 4px 12px;
-    border-radius: 12px;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.title-name {
-    font-size: 20px;
+.title-option-name {
+    font-size: 1.1rem;
     font-weight: 700;
-    color: #ffffff;
-    margin: 8px 0 12px 0;
-    line-height: 1.3;
-    position: relative;
-    z-index: 1;
 }
 
-.title-description {
-    font-size: 14px;
-    color: #f3f4f6;
-    line-height: 1.6;
-    margin: 0 0 20px 0;
-    position: relative;
-    z-index: 1;
-}
-
-.select-button {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 12px 16px;
-    background: rgba(139, 92, 246, 0.3);
-    border: 1px solid rgba(139, 92, 246, 0.6);
-    border-radius: 10px;
-    color: #ffffff;
-    font-weight: 600;
-    font-size: 14px;
-    transition: all 0.3s ease;
-    position: relative;
-    z-index: 1;
-}
-
-.title-card:hover .select-button {
-    background: rgba(139, 92, 246, 0.5);
-    border-color: rgba(139, 92, 246, 0.8);
-}
-
-.select-button .arrow {
-    font-size: 18px;
-    transition: transform 0.3s ease;
-}
-
-.title-card:hover .select-button .arrow {
-    transform: translateX(4px);
-}
-
-/* Responsive design */
-@media (max-width: 768px) {
-    .title-options {
-        grid-template-columns: 1fr;
-    }
+.title-option-desc {
+    color: var(--ink-2);
+    max-width: 62ch;
 }

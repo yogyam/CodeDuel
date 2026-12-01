@@ -903,7 +903,7 @@ public class ProblemGenerationService {
             html.append("</div>");
         }
 
-        html.append("<div class='problem-constraints'>'");
+        html.append("<div class='problem-constraints'>");
         html.append("<h3>Constraints</h3>");
         html.append("<ul>");
         for (String constraint : response.getConstraints()) {

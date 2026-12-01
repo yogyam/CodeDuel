@@ -9,15 +9,19 @@ export function ProtectedRoute({ children }) {
 
     if (loading) {
         return (
-            <div style={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                height: '100vh',
-                fontSize: '1.5rem',
-                color: '#6366f1'
-            }}>
-                Loading...
+            <div
+                role="status"
+                style={{
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    gap: 12,
+                    height: '100vh',
+                    color: 'var(--ink-2)'
+                }}
+            >
+                <span className="spinner" />
+                Checking your session…
             </div>
         );
     }

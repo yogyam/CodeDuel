@@ -1,25 +1,376 @@
-/* GameRoom component styles */
-
-.code-editor-section {
-    margin-top: 24px;
+/* Navbar extras */
+.room-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
+    color: var(--ink-2);
 }
 
-.code-editor-section h2 {
-    color: white;
-    margin-bottom: 16px;
-}
-
-.problem-unavailable {
-    color: #666;
-    font-size: 14px;
-}
-
-.problem-unavailable a {
-    color: #3b82f6;
-    text-decoration: none;
+.room-chip-code {
+    font-family: var(--font-mono);
     font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--ink);
 }
 
-.problem-unavailable a:hover {
-    text-decoration: underline;
+.room-leave {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 0.9rem;
+}
+
+/* Shared player rows */
+.players {
+    display: flex;
+    flex-direction: column;
+}
+
+.player {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+}
+
+.player + .player {
+    border-top: 1px solid var(--line);
+}
+
+.player-name {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.player-you {
+    font-weight: 400;
+    color: var(--ink-2);
+}
+
+.player-status {
+    margin-left: auto;
+    font-size: 0.9rem;
+    color: var(--ink-2);
+    white-space: nowrap;
+}
+
+.player-status-won {
+    color: var(--pass);
+    font-weight: 700;
+}
+
+.player-empty .player-name {
+    font-weight: 400;
+    color: var(--ink-2);
+}
+
+.player-tile-empty {
+    background: transparent;
+    border: 2px dashed var(--line-strong);
+}
+
+/* Lobby */
+.lobby {
+    padding-top: 48px;
+    padding-bottom: 72px;
+}
+
+.lobby-title {
+    font-size: clamp(2.2rem, 4.6vw, 3.5rem);
+    max-width: 18ch;
+}
+
+.lobby-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: start;
+    gap: 20px;
+    margin-top: 32px;
+}
+
+.lobby-side {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.lobby-code,
+.lobby-players,
+.lobby-setup,
+.standings {
+    padding: 24px;
+}
+
+.lobby-label {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--ink-2);
+}
+
+.lobby-code-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 6px;
+}
+
+.room-code {
+    font-family: var(--font-mono);
+    font-size: clamp(2.2rem, 4vw, 2.9rem);
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    line-height: 1.1;
+}
+
+.lobby-players .players {
+    margin-top: 6px;
+}
+
+.setup-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+}
+
+.setup-sub {
+    margin-top: 6px;
+    color: var(--ink-2);
+    max-width: 56ch;
+}
+
+.lobby-setup .filters,
+.lobby-setup .title-options,
+.lobby-setup .notice {
+    margin-top: 22px;
+}
+
+.setup-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 1px solid var(--line);
+}
+
+.setup-hint {
+    margin-top: 0;
+}
+
+.setup-back {
+    margin-top: 16px;
+    margin-left: -12px;
+}
+
+.setup-progress {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 160px;
+    color: var(--ink-2);
+}
+
+.setup-progress p {
+    max-width: 44ch;
+}
+
+/* Live race */
+.game-page-live {
+    height: 100vh;
+    min-height: 640px;
+}
+
+.race {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    padding: 16px 24px 20px;
+    gap: 16px;
+}
+
+.race-bar {
+    display: flex;
+    gap: 12px;
+}
+
+.race-bar .player {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--player);
+    border-radius: var(--r-m);
+}
+
+.race-bar .player + .player {
+    border-top: 1px solid var(--line);
+}
+
+.arena {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+}
+
+.statement {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.statement-head {
+    padding: 22px 24px 18px;
+    border-bottom: 1px solid var(--line);
+}
+
+.statement-title {
+    font-size: clamp(1.8rem, 2.6vw, 2.4rem);
+}
+
+.statement-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.statement-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px 24px 28px;
+}
+
+.statement-missing {
+    color: var(--ink-2);
+}
+
+.workbench {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+.verdict {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 14px 18px;
+}
+
+.verdict-title {
+    font-weight: 700;
+}
+
+.verdict-sub {
+    font-size: 0.875rem;
+    color: var(--ink-2);
+}
+
+/* Result */
+.finish {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    max-width: 760px;
+    padding-top: 48px;
+    padding-bottom: 72px;
+}
+
+.result {
+    width: 100%;
+    padding: 40px 36px;
+    background: var(--player);
+    border-radius: 20px;
+    color: #fff;
+}
+
+.result-kicker {
+    font-weight: 600;
+    opacity: 0.85;
+}
+
+.result-title {
+    margin-top: 8px;
+    font-size: clamp(2.6rem, 6vw, 4.5rem);
+}
+
+.result-problem {
+    margin-top: 16px;
+    opacity: 0.9;
+}
+
+.standings {
+    width: 100%;
+}
+
+.standings .players {
+    margin-top: 6px;
+}
+
+/* Connecting and missing-room states */
+.room-connecting {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding-top: 72px;
+    color: var(--ink-2);
+}
+
+.room-missing {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+    padding-top: 72px;
+}
+
+@media (max-width: 900px) {
+    .lobby-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .game-page-live {
+        height: auto;
+    }
+
+    .race {
+        padding: 16px;
+    }
+
+    .race-bar {
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .arena {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .statement-body {
+        max-height: 60vh;
+    }
+
+    .editor-body {
+        height: 60vh;
+    }
+}
+
+@media (max-width: 560px) {
+    .room-chip {
+        display: none;
+    }
 }
