@@ -10,7 +10,9 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -22,6 +24,12 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 @Slf4j
 public class GameService {
+
+    // Rooms older than this are treated as abandoned and removed
+    private static final Duration ROOM_MAX_AGE = Duration.ofHours(6);
+
+    // Generated problems that no game used within this time are dropped
+    private static final Duration UNUSED_PROBLEM_MAX_AGE = Duration.ofHours(1);
 
     // In-memory storage for active game rooms
     private final ConcurrentHashMap<String, GameRoom> activeRooms = new ConcurrentHashMap<>();
@@ -92,11 +100,16 @@ public class GameService {
      * @return The unique room ID
      */
     public String createRoom(String hostHandle, String hostUsername) {
-        String roomId = generateRoomId();
-        GameRoom room = new GameRoom(roomId);
-        room.setHostUsername(hostUsername);
+        String roomId;
+        GameRoom room;
 
-        activeRooms.put(roomId, room);
+        // Room IDs are short, so retry until the new room does not replace a live one
+        do {
+            roomId = generateRoomId();
+            room = new GameRoom(roomId);
+            room.setHostUsername(hostUsername);
+        } while (activeRooms.putIfAbsent(roomId, room) != null);
+
         log.info("Created room {} for host {} (username: {})", roomId, hostHandle, hostUsername);
 
         return roomId;
@@ -387,7 +400,32 @@ public class GameService {
     }
 
     /**
-     * Generates a unique 6-character room ID
+     * Removes rooms and generated problems that were left behind.
+     * A room normally closes when its last player disconnects, but players stay in
+     * a started game so they can reconnect, so a game everyone walked away from
+     * would otherwise stay in memory for good.
+     */
+    @Scheduled(fixedRate = 3600000) // Every hour
+    public void removeStaleRoomsAndProblems() {
+        Instant roomCutoff = Instant.now().minus(ROOM_MAX_AGE);
+        int roomsBefore = activeRooms.size();
+        activeRooms.values().removeIf(room -> room.getCreatedAt() != null
+                && room.getCreatedAt().isBefore(roomCutoff));
+
+        LocalDateTime problemCutoff = LocalDateTime.now().minus(UNUSED_PROBLEM_MAX_AGE);
+        int problemsBefore = generatedProblems.size();
+        generatedProblems.values().removeIf(problem -> problem.getGeneratedAt() != null
+                && problem.getGeneratedAt().isBefore(problemCutoff));
+
+        int roomsRemoved = roomsBefore - activeRooms.size();
+        int problemsRemoved = problemsBefore - generatedProblems.size();
+        if (roomsRemoved > 0 || problemsRemoved > 0) {
+            log.info("Cleanup removed {} stale rooms and {} unused problems", roomsRemoved, problemsRemoved);
+        }
+    }
+
+    /**
+     * Generates a 6-character room ID
      */
     private String generateRoomId() {
         return UUID.randomUUID().toString().substring(0, 6).toUpperCase();

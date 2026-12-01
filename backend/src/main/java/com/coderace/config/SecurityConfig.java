@@ -57,6 +57,8 @@ public class SecurityConfig {
                                                 // Public auth endpoints (login, register)
                                                 .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
                                                 .requestMatchers("/ws/**").permitAll()
+                                                // Health checks are called by scripts and hosting platforms
+                                                .requestMatchers("/api/health/**", "/api/game/health").permitAll()
                                                 .requestMatchers("/login/oauth2/**").permitAll()
                                                 .requestMatchers("/oauth2/**").permitAll()
                                                 // All other endpoints require authentication (including /api/auth/me)

@@ -6,6 +6,10 @@ import com.coderace.model.TestCase;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
@@ -19,7 +23,6 @@ import java.util.*;
 @Slf4j
 public class CodeExecutionService {
 
-    private static final String PISTON_API_URL = "https://emkc.org/api/v2/piston/execute";
     private static final int MAX_CODE_LENGTH = 10000; // 10KB
     private static final int EXECUTION_TIMEOUT = 5000; // 5 seconds
 
@@ -40,6 +43,15 @@ public class CodeExecutionService {
             "javascript", "16.3.0",
             "go", "1.16.2",
             "rust", "1.68.2");
+
+    // Where submissions are executed. The public Piston instance requires an
+    // authorization token, so the endpoint and the Authorization header value are
+    // both configurable. A self-hosted Piston needs only the URL.
+    @Value("${piston.api.url:https://emkc.org/api/v2/piston/execute}")
+    private String pistonApiUrl;
+
+    @Value("${piston.api.authorization:}")
+    private String pistonAuthorization;
 
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
@@ -71,12 +83,25 @@ public class CodeExecutionService {
 
             log.debug("Executing code with Piston API: language={}", language);
 
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            if (pistonAuthorization != null && !pistonAuthorization.isBlank()) {
+                headers.set(HttpHeaders.AUTHORIZATION, pistonAuthorization);
+            }
+            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(request, headers);
+
             // Call Piston API
-            String response = restTemplate.postForObject(PISTON_API_URL, request, String.class);
+            String response = restTemplate.postForObject(pistonApiUrl, entity, String.class);
             JsonNode root = objectMapper.readTree(response);
 
             // Parse response
             JsonNode run = root.get("run");
+            if (run == null) {
+                // Piston answers with {"message": "..."} when it rejects a request
+                String reason = root.hasNonNull("message") ? root.get("message").asText() : "no run result";
+                log.error("Piston did not run the code: {}", reason);
+                return new ExecutionResult("", "Execution service error: " + reason, 1, 0);
+            }
             String output = run.get("stdout").asText();
             String error = run.get("stderr").asText();
             int exitCode = run.get("code").asInt();

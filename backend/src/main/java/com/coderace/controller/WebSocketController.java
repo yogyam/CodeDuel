@@ -177,7 +177,7 @@ public class WebSocketController {
                         // Broadcast submission result
                         GameStateUpdate update = new GameStateUpdate(
                                         gameService.getRoom(roomId),
-                                        verdict.isAccepted() ? "Code accepted! You won!"
+                                        verdict.isAccepted() ? username + " passed every test and won the round"
                                                         : String.format("Tests passed: %d/%d", verdict.getTestsPassed(),
                                                                         verdict.getTotalTests()));
 

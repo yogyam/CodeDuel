@@ -22,11 +22,13 @@ public class GameRoom {
     private Instant gameStartTime;
     private String winnerId; // sessionId of the winner
     private String hostUsername; // Username of the host (persists across sessions)
+    private Instant createdAt; // Used to clean up rooms that were abandoned
 
     public GameRoom(String roomId) {
         this.roomId = roomId;
         this.users = new ConcurrentHashMap<>();
         this.state = GameState.WAITING;
+        this.createdAt = Instant.now();
     }
 
     /**

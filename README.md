@@ -104,6 +104,8 @@ cp frontend/.env.example frontend/.env
 
 `backend/.env` needs your database credentials, a `JWT_SECRET` of at least 32 characters (`openssl rand -base64 32`) and `OPENAI_API_KEY`. The Google OAuth values are only needed for Google sign-in.
 
+Submissions are judged by a Piston server. The public instance requires an authorization token, so either set `PISTON_API_AUTHORIZATION` to that token's `Authorization` header value, or [run Piston yourself](https://github.com/engineer-man/piston#installation) and point `PISTON_API_URL` at it.
+
 Create the database:
 
 ```bash
@@ -161,7 +163,7 @@ frontend/src/
 ## Known limitations
 
 - Active rooms are held in memory, so they are lost when the backend restarts and the backend runs as a single instance.
-- Judging uses Piston's public API, which is rate limited. A submission against all tests takes a few seconds.
+- Each test is a separate request to Piston with a short pause between them, so judging a submission against all tests takes a few seconds.
 - The room shows the latest submission's test count, not a separate count for each player.
 
 ## License
