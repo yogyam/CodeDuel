@@ -52,7 +52,10 @@ if [ ! -f .env ]; then
 fi
 
 # Load environment variables and start backend
-export $(grep -v '^#' .env | grep -v '^$' | xargs)
+# Sourcing keeps quoted values with spaces intact
+set -a
+. ./.env
+set +a
 echo -e "${GREEN}✓ Environment variables loaded${NC}"
 echo -e "${BLUE}Starting Spring Boot...${NC}"
 
