@@ -6,9 +6,9 @@ CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 
 -- Problems indexes
-CREATE INDEX IF NOT EXISTS idx_problems_difficulty ON problems(difficulty);
-CREATE INDEX IF NOT EXISTS idx_problems_category ON problems(category);
-CREATE INDEX IF NOT EXISTS idx_problems_difficulty_category ON problems(difficulty, category);
+-- (The problems table has no difficulty or category column, so the three indexes
+-- that used to be created here made this migration fail. Its rating and source
+-- columns are already indexed in V4.)
 
 -- Submissions indexes (assuming user_id and created_at columns exist)
 CREATE INDEX IF NOT EXISTS idx_submissions_user_id ON submissions(user_id);
